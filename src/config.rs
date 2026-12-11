@@ -27,12 +27,11 @@ pub const DEFAULT_URL: &str = "https://music.youtube.com/";
 /// Fixed on purpose: the play/pause icons are uploaded to exactly this application.
 pub const DISCORD_CLIENT_ID: &str = "1581041575927095308";
 
-/// Where the installed app looks for updates: the GitHub repository whose releases
-/// carry the Velopack packages (https://github.com/owner/repo). None = no updates; stays
-/// None while the repository is private, because the app cannot read private releases.
+/// Where the installed app looks for updates: the GitHub releases of this repository
+/// (`repository` in Cargo.toml). They must be public, the app has no access token.
 /// Can be replaced with `update_source` in config.json (also a URL or a local folder
 /// with releases.win.json, for testing).
-pub const UPDATE_SOURCE: Option<&str> = None;
+pub const UPDATE_SOURCE: Option<&str> = Some(env!("CARGO_PKG_REPOSITORY"));
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
