@@ -1,0 +1,36 @@
+[package]
+name = "ytmusic-windows"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight YouTube Music app for Windows, written in Rust (tao + wry)"
+license = "MIT"
+repository = "https://github.com/notnightwolf/ytmusic-windows"
+readme = "README.md"
+keywords = ["youtube-music", "windows", "desktop", "webview", "music-player"]
+categories = ["multimedia::audio", "gui"]
+default-run = "ytmusic-windows"
+# An application, not a library: never published to crates.io.
+publish = false
+
+[dependencies]
+tao = "0.38"
+wry = "0.58"
+tray-icon = "0.28"
+souvlaki = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "6"
+open = "5"
+png = "0.18.1"
+velopack = "1"
+aws-lc-rs = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+
+[build-dependencies]
+png = "0.18.1"
+winresource = "0.1.34"

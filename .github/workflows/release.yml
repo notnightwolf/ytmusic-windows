@@ -1,0 +1,95 @@
+# Builds the installer and signed update files.
+#
+# - Push a tag like v0.1.1: builds and publishes a GitHub release.
+# - Run it by hand (Actions → Release → Run workflow): builds only, files end up
+#   as a downloadable artifact. Good for a test run.
+#
+# Needs the secret YTMW_UPDATE_KEY (see docs/building.md).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install vpk
+        # Same version as the velopack crate in Cargo.lock.
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Read version
+        id: version
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match the version in Cargo.toml ($version)"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Check signing key
+        env:
+          YTMW_UPDATE_KEY: ${{ secrets.YTMW_UPDATE_KEY }}
+        run: |
+          if (-not $env:YTMW_UPDATE_KEY) { throw "Secret YTMW_UPDATE_KEY is missing (see docs/building.md)" }
+
+      - name: Test
+        run: cargo test
+
+      - name: Build and sign
+        env:
+          YTMW_UPDATE_KEY: ${{ secrets.YTMW_UPDATE_KEY }}
+        run: ./scripts/package.ps1
+
+      - name: Upload files
+        uses: actions/upload-artifact@v7
+        with:
+          name: ytmusic-windows-${{ steps.version.outputs.version }}
+          path: target/velopack/Releases/*
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Release notes: the section for this version in CHANGELOG.md.
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $pattern = '(?ms)^## ' + [regex]::Escape($env:VERSION) + '\s*$(.*?)(?=^## |\z)'
+          $match = [regex]::Match($changelog, $pattern)
+          $notes = if ($match.Success -and $match.Groups[1].Value.Trim()) { $match.Groups[1].Value.Trim() } else { "Version $env:VERSION" }
+          Set-Content notes.md $notes
+
+          $dir = "target/velopack/Releases"
+          $files = @(
+            "$dir/YTMusicWindows-Setup.exe",
+            "$dir/YTMusicWindows-Portable.zip",
+            "$dir/YTMusicWindows-$env:VERSION-full.nupkg",
+            "$dir/YTMusicWindows-$env:VERSION-full.nupkg.sig",
+            "$dir/releases.win.json"
+          )
+          gh release create $env:GITHUB_REF_NAME @files --title "v$env:VERSION" --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }

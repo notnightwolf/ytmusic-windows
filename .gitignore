@@ -1,0 +1,15 @@
+# Build output
+/target
+/dist
+
+# Never commit the update signing key (normally in %USERPROFILE%\.ytmusic-windows)
+update-signing-key*
+*.key
+*.pem
+
+# Editors and OS
+/.vscode/
+/.idea/
+*.swp
+.DS_Store
+Thumbs.db
